@@ -226,7 +226,7 @@ Helen ønsket at gavemodulen foreløpig ikke skal sammenligne mot årsbudsjettet
 
 **Status:**
 - Klargjort i PR #187 som **forberedelse**, med valget av (review 5973381911). Publisert av.
-- Aktiveringscommiten (`PAKKET_AKTIVERT = true`, ordre #20 7038853728) ligger i egen PR til review. Den er ikke merget eller publisert.
+- Aktiveringen (`PAKKET_AKTIVERT = true`, ordre #20 7038853728) er levert i #192. Publisert 29.12 med Hosting [52564600008](https://github.com/hnasselqvist-netizen/familieapp/actions/runs/52564600008) på `c4c9ba554341030a7a45fae204ba427977535877` etter fire grønne main-CI-jobber. Offentlig skrivefri kontroll bekreftet `assets/index-DSSyjUTI.js` og aktivt statusvalg. Hosting-versjon `41855f5f4561b3c5`.
 - Ingen ekte bruk. Trinn, testing, eldre faner og rollback står i [`docs/drift/gaver-pakket-utrulling.md`](../drift/gaver-pakket-utrulling.md).
 
 - **Kontrakt:** `GaveStatus` er `ide | kjopt | pakket | gitt`. Rekkefølgen i statusvalg (`STATUS_TEKST`, `statusValg`) er Idé, Kjøpt, Pakket, Gitt. Det finnes ingen egen pakket-markering ved siden av statusen.

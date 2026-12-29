@@ -9,7 +9,7 @@ Ordre #20 7005959850, review 5973381911. «Pakket» rulles ut i **to trinn**. En
 | **Aktivert** | En egen aktiveringscommit med `PAKKET_AKTIVERT = true` er merget og publisert. |
 | **Første ekte bruk** | En ekte gave settes til Pakket. Det følges separat. |
 
-**Status 22.11:** aktiveringscommiten (§6) ligger i en egen PR til review (ordre #20 7038853728, etter Helens bekreftede klientoppdatering, §4). Den er ikke merget eller publisert. Tilstanden «Aktivert» gjelder først etter merge, fire grønne main-jobber og Hosting.
+**Status 29.12:** «Pakket» er aktivert. Publisert 29.12 med Hosting [52564600008](https://github.com/hnasselqvist-netizen/familieapp/actions/runs/52564600008) på `c4c9ba554341030a7a45fae204ba427977535877` etter fire grønne main-CI-jobber. Offentlig skrivefri kontroll bekreftet `assets/index-DSSyjUTI.js` og aktivt statusvalg. Hosting-versjon `41855f5f4561b3c5`.
 
 ## 1. Hva forberedelsen endrer (PR #187)
 
@@ -71,7 +71,7 @@ Aktiveringscommiten tas først etter det.
 
 ## 6. Aktivering (egen commit)
 
-Ordre #20 7038853728. Commiten ligger i egen PR til review; se statuslinjen øverst.
+Ordre #20 7038853728. Aktiveringen er levert i #192. Se status og leveransebevis øverst.
 
 - Sett `PAKKET_AKTIVERT = true` i `statusAktivering.ts`.
 - Snu domenetesten for bryteren til `true`.
