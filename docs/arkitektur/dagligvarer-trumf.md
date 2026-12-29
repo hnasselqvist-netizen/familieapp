@@ -1,6 +1,6 @@
 # Dagligvarer: første Trumf-versjon
 
-**Status:** levert etter oppdrag #59 8194721005. Varelinjer fra Trumf lastes inn i Forvaltning og vises fra Dagligvarer. Første versjon har ingen OCR i appen, ingen Trumf-innlogging eller -integrasjon, ingen varig bilde- eller PDF-lagring (B), ingen Mat-aliaser og ingen lager- eller handlelisteskriving.
+**Første Trumf-versjon i Dagligvarer:** Publisert 29.12 med [Hosting 52600560516](https://github.com/hnasselqvist-netizen/familieapp/actions/runs/52600560516) på `ecc0e2564cb49f7e0e38b3aef4a6200af9445aa2`. Fire grønne main-CI-jobber i 52594406121. Offentlig skrivefri etterkontroll 30.12 bekreftet `assets/index-BDEkslQo.js` og Trumf-inngangen. Hosting-versjon `4ddecf30e2940bfe`. Levert i #194 etter oppdrag #59 8194721005. Første ekte import følges separat. Varelinjer fra Trumf lastes inn i Forvaltning og vises fra Dagligvarer. Første versjon har ingen OCR i appen, ingen Trumf-innlogging eller -integrasjon, ingen varig bilde- eller PDF-lagring (B), ingen Mat-aliaser og ingen lager- eller handlelisteskriving.
 
 Handleturene er **bare beskrivelse**. Transaksjoner, hendelser, kvitteringer (`receipts`), fordelinger, regler, budsjett og Mat-data leses, men endres aldri. Dagligvarer-summen er den samme før og etter import.
 
