@@ -28,6 +28,7 @@ import {
   forhandsvisImport,
   lagreImport,
 } from "./dagligvareImport.repository";
+import { aktivSesjon } from "./auth.repository";
 import { getFirebaseAuth } from "./firebase";
 
 /** Samme regler som hook-laget injiserer. */
@@ -324,5 +325,44 @@ describe("Trumf-import mot emulatoren", () => {
     expect(await eksport("dagligvarehandler/trumf-eldre")).toEqual(eldre);
     const naa = (await db().ref(`families/${FAM}/dagligvarehandler`).get()).val() as object;
     expect(Object.keys(naa).sort()).toEqual(["trumf-eldre", "trumf-samtidig", "trumf-sikker"]);
+  });
+
+  it("forhåndsvisningen er bundet til familie og sesjon: en annen gir «utdatert» uten noen REST-kall", async () => {
+    const sesjon = aktivSesjon();
+    expect(sesjon).toBeTruthy();
+    const f = await forhandsvisImport(FAM, BUNKE, REGLER, GRUPPER, NAA, {
+      fristMs: 5_000,
+      sesjon: sesjon!,
+    });
+    if (f.type !== "klar") throw new Error(f.type);
+    expect(f.kontekst).toEqual({ familyId: FAM, sesjon });
+    const foer = await okonomi();
+    const ekte = globalThis.fetch;
+    const kall: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      kall.push(`${init?.method ?? "GET"} ${String(input)}`);
+      return ekte(input, init);
+    });
+    // En annen sesjon (f.eks. ny innlogging) og en annen familie.
+    expect(
+      await lagreImport(FAM, f, REGLER, GRUPPER, NAA, { fristMs: 5_000, sesjon: "annen-sesjon" }),
+    ).toEqual({ type: "utdatert" });
+    expect(await lagreImport(FAM, f, REGLER, GRUPPER, NAA, { fristMs: 5_000 })).toEqual({
+      type: "utdatert",
+    });
+    expect(
+      await lagreImport(`${FAM}-annen`, f, REGLER, GRUPPER, NAA, {
+        fristMs: 5_000,
+        sesjon: sesjon!,
+      }),
+    ).toEqual({ type: "utdatert" });
+    expect(kall).toEqual([]);
+    vi.restoreAllMocks();
+    expect(await eksport("dagligvarehandler")).toBeNull();
+    expect(await okonomi()).toEqual(foer);
+    // Samme familie og sesjon lagrer som vanlig.
+    expect(
+      await lagreImport(FAM, f, REGLER, GRUPPER, NAA, { fristMs: 5_000, sesjon: sesjon! }),
+    ).toMatchObject({ type: "ferdig" });
   });
 });

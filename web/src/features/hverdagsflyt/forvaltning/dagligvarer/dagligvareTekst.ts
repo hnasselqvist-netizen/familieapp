@@ -7,6 +7,9 @@ export const GRUNN: Record<UavklartGrunn, string> = {
   eksisterende_kvittering: "bankposten har allerede en kvittering",
   ikke_dagligvarer: "bankposten er ikke ført i sin helhet på Dagligvarer",
   delt_post: "bankposten er delt med andre poster",
+  flere_kvitteringer: "bankposten kan høre til mer enn én kvittering",
+  ufullstendige_linjer: "linjene mangler eller noen mangler beløp",
+  linjesum_avvik: "linjesummen stemmer ikke med kvitteringens total",
 };
 
 export function betalingTekst(b: HandleturBetaling): string {

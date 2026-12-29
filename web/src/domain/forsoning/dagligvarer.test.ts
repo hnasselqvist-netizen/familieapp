@@ -187,9 +187,50 @@ describe("varelinjer og summer", () => {
 
   it("nøkkelen er trygg for RTDB også når kilde-ID-en ikke er det", () => {
     expect(handleturNokkel("ABC-123_x")).toBe("trumf-ABC-123_x");
-    const n = handleturNokkel("a/b.c#d");
-    expect(n).toMatch(/^trumf-h[0-9a-f]{16}$/);
-    expect(handleturNokkel("a/b.c#d")).toBe(n);
+    expect(handleturNokkel("a/b.c#d")).toBe("trumf-a~2Fb~2Ec~23d");
+    expect(handleturNokkel("ø~")).toBe("trumf-~C3~B8~7E");
+    expect(handleturNokkel("a/b.c#d")).not.toMatch(/[.#$[\]/]/);
+  });
+
+  it("nøkkelen er entydig: kjente kollisjonsforløp gir ulike nøkler", () => {
+    // Den gamle formen ga «trumf-h<hash>» for usikre id-er, som en sikker
+    // id «h<hash>» kunne treffe. Nå er kodingen injektiv.
+    const usikker = "a/b";
+    const ids = [usikker, `h${usikker}`, "a~2Fb", "a_2Fb", "a-2Fb", "~", "~7E", "A", "a"];
+    const nokler = ids.map(handleturNokkel);
+    expect(new Set(nokler).size).toBe(ids.length);
+  });
+
+  it("bunken avviser for lange kilde-ID-er og beløp som ikke er sikre heltall", () => {
+    const bunke = (kvitteringer: unknown[]) => ({
+      format: DAGLIGVARE_FORMAT,
+      kilde: "trumf",
+      kvitteringer,
+    });
+    const r = tolkBunke(
+      bunke([
+        kv({ kildeId: "x".repeat(60) }),
+        kv({ kildeId: "y".repeat(61) }),
+        kv({ kildeId: "stor", totalOre: Number.MAX_SAFE_INTEGER + 1 }),
+        kv({ kildeId: "over-maks", totalOre: 10_000_000_001 }),
+        kv({ kildeId: "linje", linjer: [{ tekst: "X", belopOre: 2 ** 60 }] }),
+        kv({ kildeId: "rabatt", linjer: [{ tekst: "X", belopOre: 1, rabattOre: 1e16 }] }),
+      ]),
+    );
+    expect(r.kvitteringer.map((k) => k.kildeId)).toEqual(["x".repeat(60)]);
+    expect(r.feil.map((f) => f.melding)).toEqual([
+      "kildeId er lengre enn 60 tegn",
+      "totalOre må være et sikkert heltall i øre",
+      "totalOre må være et sikkert heltall i øre",
+      "linje 1 har ugyldig beløp",
+      "linje 1 har ugyldig rabatt",
+    ]);
+  });
+
+  it("planleggingen nekter to kvitteringer med samme nøkkel (ingen stille overskriving)", () => {
+    expect(() => planleggImport([kv(), kv({ totalOre: 1 })], {}, grunnlag(), GRUPPER, NAA)).toThrow(
+      /samme kildenøkkel/,
+    );
   });
 });
 
@@ -371,23 +412,104 @@ describe("planleggImport", () => {
     expect(endret.skriv).toEqual({});
   });
 
-  it("en bankpost kobles til høyst én handletur, også innen samme bunke og mot lagrede", () => {
-    const to = planleggImport([kv(), kv({ kildeId: "trumf-002" })], {}, grunnlag(), GRUPPER, NAA);
-    expect(to.rader.map((r) => r.handletur.betaling)).toEqual([
-      expect.objectContaining({ status: "koblet", transaksjonId: "t1" }),
-      { status: "uavklart", grunn: "bankpost_brukt" },
+  it("to nye kvitteringer til samme bankpost: begge uavklart, uansett rekkefølge", () => {
+    const a = kv();
+    const b = kv({ kildeId: "trumf-002" });
+    const forventet = { status: "uavklart", grunn: "flere_kvitteringer" };
+    for (const rekke of [
+      [a, b],
+      [b, a],
+    ]) {
+      const p = planleggImport(rekke, {}, grunnlag(), GRUPPER, NAA);
+      expect(p.rader.map((r) => r.handletur.betaling)).toEqual([forventet, forventet]);
+    }
+  });
+
+  it("også en ny kvittering med avvikende linjer eller flere kandidater gjør bankposten omstridt", () => {
+    const avvik = kv({ kildeId: "avvik", linjer: [{ tekst: "Noe", belopOre: 1 }] });
+    const p = planleggImport([kv(), avvik], {}, grunnlag(), GRUPPER, NAA);
+    expect(p.rader.map((r) => r.handletur.betaling)).toEqual([
+      { status: "uavklart", grunn: "flere_kvitteringer" },
+      { status: "uavklart", grunn: "linjesum_avvik" },
     ]);
-    const senere = planleggImport(
-      [kv({ kildeId: "trumf-003" })],
-      to.skriv,
+  });
+
+  it("en lagret sikker kobling står; senere kvitteringer får «bankpost_brukt»", () => {
+    const forste = planleggImport([kv()], {}, grunnlag(), GRUPPER, NAA);
+    expect(forste.rader[0]!.handletur.betaling.status).toBe("koblet");
+    for (const rekke of [
+      [kv(), kv({ kildeId: "trumf-003" })],
+      [kv({ kildeId: "trumf-003" }), kv()],
+    ]) {
+      const p = planleggImport(rekke, forste.skriv, grunnlag(), GRUPPER, NAA);
+      const rad = (id: string) => p.rader.find((r) => r.kildeId === id)!;
+      expect(rad("trumf-001").utfall).toBe("allerede");
+      expect(rad("trumf-003").handletur.betaling).toEqual({
+        status: "uavklart",
+        grunn: "bankpost_brukt",
+      });
+    }
+  });
+
+  it("en lagret uavklart kvittering til samme bankpost gjør den omstridt for nye", () => {
+    const lagret = planleggImport(
+      [kv({ kildeId: "gammel", linjer: [] })],
+      {},
       grunnlag(),
       GRUPPER,
       NAA,
-    );
-    expect(senere.rader[0]!.handletur.betaling).toEqual({
+    ).skriv;
+    expect(lagret["trumf-gammel"]!.betaling).toEqual({
       status: "uavklart",
-      grunn: "bankpost_brukt",
+      grunn: "ufullstendige_linjer",
     });
+    const p = planleggImport([kv()], lagret, grunnlag(), GRUPPER, NAA);
+    expect(p.rader[0]!.handletur.betaling).toEqual({
+      status: "uavklart",
+      grunn: "flere_kvitteringer",
+    });
+  });
+
+  it("netto etter rabatt lik totalen kobles; mengde × pris-avvik er bare informasjon", () => {
+    const medMengde = kv({
+      linjer: [
+        {
+          tekst: "Epler",
+          mengde: 1,
+          enhetsprisOre: 100,
+          belopOre: 45690 - 300 + 500,
+          rabattOre: 500,
+        },
+        { tekst: "Pant", art: "pant", belopOre: 300 },
+      ],
+    });
+    const p = planleggImport([medMengde], {}, grunnlag(), GRUPPER, NAA);
+    expect(p.rader[0]!.summer.differanseOre).toBe(0);
+    expect(p.rader[0]!.summer.advarsler.map((a) => a.type)).toEqual(["mengde_pris"]);
+    expect(p.rader[0]!.handletur.betaling.status).toBe("koblet");
+  });
+
+  it("ufullstendige eller uavstemte linjer kobles aldri; linjene beholdes med synlig årsak", () => {
+    const tilfeller: [TrumfKvitteringInn, string][] = [
+      [kv({ linjer: [] }), "ufullstendige_linjer"],
+      [
+        kv({ linjer: [{ tekst: "Uten beløp" }, { tekst: "Rest", belopOre: 45690 }] }),
+        "ufullstendige_linjer",
+      ],
+      [kv({ linjer: [{ tekst: "Rabatt uten beløp", rabattOre: 100 }] }), "ufullstendige_linjer"],
+      [kv({ totalOre: 45690, linjer: [{ tekst: "For lite", belopOre: 45680 }] }), "linjesum_avvik"],
+      // Rabatten trukket to ganger i kildedata gir avvik, ikke en tvungen kobling.
+      [
+        kv({ linjer: [{ tekst: "Vare", belopOre: 45690 - 1000, rabattOre: 1000 }] }),
+        "linjesum_avvik",
+      ],
+    ];
+    for (const [k, grunn] of tilfeller) {
+      const p = planleggImport([k], {}, grunnlag(), GRUPPER, NAA);
+      expect(p.rader[0]!.utfall).toBe("ny");
+      expect(p.rader[0]!.handletur.betaling).toEqual({ status: "uavklart", grunn });
+      expect(p.skriv["trumf-trumf-001"]!.varelinjer).toHaveLength(k.linjer.length);
+    }
   });
 
   it("uavklart betaling: kvitteringen og linjene lagres likevel separat", () => {

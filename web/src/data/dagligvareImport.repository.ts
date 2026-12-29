@@ -59,7 +59,15 @@ export interface Forhandsvisning<Plan extends PlanForm = PlanForm, Feil = unknow
   kvitteringer: TrumfKvitteringInn[];
   feil: Feil[];
   plan: Plan;
+  /**
+   * Familien og påloggingssesjonen forhåndsvisningen ble laget i. Lagring
+   * fra en annen familie eller sesjon avvises før noe leses eller skrives.
+   */
+  kontekst: { familyId: FamilyId; sesjon: string | null };
 }
+
+/** Forhåndsvisningen hører til en annen familie eller pålogging: forhåndsvis på nytt. */
+export type Utdatert = { type: "utdatert" };
 
 type Valg = { fristMs?: number; sesjon?: string };
 
@@ -130,6 +138,7 @@ export async function forhandsvisImport<Plan extends PlanForm, Feil>(
     type: "klar",
     kvitteringer,
     feil,
+    kontekst: { familyId, sesjon: valg.sesjon ?? null },
     plan: regler.planleggImport(kvitteringer, handler.handler, bank.grunnlag, budgetGroups, naa),
   };
 }
@@ -143,7 +152,8 @@ export interface Lagringsresultat {
 }
 
 /**
- * Lagrer bunken én gang. Planlegges på nytt mot fersk grunnlag; kvitteringer
+ * Lagrer bunken én gang. En forhåndsvisning fra en annen familie eller
+ * påloggingssesjon gir «utdatert» uten lesing eller skriving. Planlegges på nytt mot fersk grunnlag; kvitteringer
  * med endret grunnlag eller konflikt skrives ikke, identiske gjentakelser er
  * «allerede». `ukjent` betyr at skrivingen ble sendt uten svar: les på nytt
  * (forhåndsvis) for å se om den ble lagret — en ny lagring kan aldri gi
@@ -156,7 +166,10 @@ export async function lagreImport<Plan extends PlanForm, Feil>(
   budgetGroups: readonly BudsjettGruppe[],
   naa: string,
   valg: Valg = {},
-): Promise<Lagringsresultat | IkkeLest | { type: "ukjent" }> {
+): Promise<Lagringsresultat | IkkeLest | Utdatert | { type: "ukjent" }> {
+  if (forhand.kontekst.familyId !== familyId || forhand.kontekst.sesjon !== (valg.sesjon ?? null)) {
+    return { type: "utdatert" };
+  }
   const bank = await lesBankgrunnlag(familyId, valg);
   if (bank.type !== "lest") return { type: bank.type };
   const r = await lagreHandleturer<Record<string, LagretUtfall>>(

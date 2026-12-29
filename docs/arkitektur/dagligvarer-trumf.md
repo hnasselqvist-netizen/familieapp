@@ -46,6 +46,7 @@ Linjene følger `Varelinje` og reglene fra varelinjene til kvitteringer (#105, [
 - **Art:** `art` mangler betyr `vare`. Pant, retur og justering summeres for seg.
 - **Manglende beløp** betyr «ikke oppgitt», ikke 0.
 - **Avvik** mot totalen vises ved forhåndsvisningen og skjules aldri.
+- **Grenser:** `kildeId` har høyst 60 tegn. Alle pengefelt er sikre heltall med absoluttverdi høyst 10 000 000 000 øre. Ellers er kvitteringen ugyldig.
 
 Linjene får stabil id `l1`, `l2` og videre etter plassen sin på kvitteringen.
 
@@ -53,10 +54,13 @@ Linjene får stabil id `l1`, `l2` og videre etter plassen sin på kvitteringen.
 
 Automatisk kobling foreslås bare når **alle** disse vilkårene er oppfylt:
 
+- **Avstemte linjer:** kvitteringen har minst én linje, alle linjene har beløp, og linjesummen (netto etter rabatt, pant og retur med fortegn) er lik totalen. At mengde × enhetspris ikke stemmer med linjebeløpet, er bare informasjon og stopper ikke koblingen.
+
 - **Én bankpost:** nøyaktig én utgående bankpost har identisk beløp i øre. Ignorerte poster telles ikke.
 - **Kjede:** kjeden står som helt ord i bankteksten.
 - **Dato:** bokføringsdatoen er 0–3 dager etter kjøpet. Dag 4 godtas bare når alle ordene i butikknavnet står i bankteksten, altså samme butikk og ikke bare kjede.
-- **Ledig bankpost:** ingen annen handletur er koblet til bankposten, verken lagret eller i samme bunke.
+- **Ledig bankpost:** ingen lagret handletur er koblet til bankposten. Lagrede sikre koblinger står.
+- **Ingen konkurrent:** bankposten er ikke kandidat for mer enn én kvittering. Det gjelder de nye kvitteringene i bunken, uansett linjer, og lagrede handleturer med uavklart betaling. Da er bankposten tvetydig, og ingen av kvitteringene kobles, uansett rekkefølge i filen.
 - **Ingen kvittering:** bankposten har ingen kvittering fra før. Det gjelder `receiptId` på hendelsen og kvitteringer med `transactionId`, `suggestedTransactionId` eller `hendelseId` mot den.
 - **Hele posten på Dagligvarer:** hendelsen er `ferdig`, og alle fordelingene ligger på samme Dagligvarer-post, også via `legacyIds`. Summen av dem er lik bankbeløpet.
 
@@ -70,6 +74,9 @@ Ellers står kvitteringen med linjene som **«Betaling uavklart»** med grunn:
 | `eksisterende_kvittering` | Bankposten har allerede en kvittering. |
 | `ikke_dagligvarer` | Bankposten er ikke ferdig plassert på Dagligvarer. |
 | `delt_post` | Bankposten er delt med andre poster eller ført med et annet beløp. |
+| `flere_kvitteringer` | Bankposten kan like gjerne høre til en annen kvittering. |
+| `ufullstendige_linjer` | Ingen linjer, eller noen linjer mangler beløp. |
+| `linjesum_avvik` | Linjesummen stemmer ikke med kvitteringens total. |
 
 Det lages aldri en ny bankpost. Koblingen er et beskrivende samband på handleturen (`betaling.transaksjonId`, `hendelseId`, `plasseringId`, `plasseringNavn`). `kobleKvittering` brukes ikke, fordi den oppretter og endrer hendelser og fordelinger.
 
@@ -81,9 +88,9 @@ Handleturene lagres i en egen node: `families/{familyId}/dagligvarehandler/{nokk
 
 Den egne noden holder importen beskrivende og påvirker ikke eksisterende flyt. Security rules trenger ingen endring, fordi familiemedlemmer har generell lese- og skrivetilgang under `families/{familyId}`.
 
-- **Nøkkel:** `trumf-{kildeId}` når kilde-ID-en er trygg for RTDB. Ellers brukes `trumf-h{hash}` av kilde-ID-en.
+- **Nøkkel:** `trumf-` pluss en entydig koding av kilde-ID-en. `A–Z a–z 0–9 _ -` står som de er, og alle andre tegn skrives som `~XX` per UTF-8-byte (`~` selv blir `~7E`). To ulike kilde-ID-er gir aldri samme nøkkel. Planleggingen avviser i tillegg to kvitteringer med samme nøkkel.
 - **Lagret felt:** `kilde`, `kildeId`, `butikk`, `kjede`, `dato`, `totalOre`, `varelinjer`, `innholdId`, `betaling` og `importert`. `innholdId` er en innholdsbasert hash av den importerte kvitteringen.
-- **Forhåndsvisning:** skrivefri. Bankgrunnlaget (`transaksjoner`, `hendelser`, `receipts`) og `dagligvarehandler` leses fersk fra serveren, ikke fra SDK-cachen.
+- **Forhåndsvisning:** skrivefri, og bundet til familien og påloggingssesjonen den ble laget i. Lagring fra en annen familie eller sesjon gir «utdatert» før noe leses eller skrives, og skjermen ber om ny forhåndsvisning. Bankgrunnlaget (`transaksjoner`, `hendelser`, `receipts`) og `dagligvarehandler` leses fersk fra serveren, ikke fra SDK-cachen.
 - **Lagring:** bankgrunnlaget leses fersk på nytt. Bunken planlegges på nytt inne i én versjonsbetinget REST-skriving av `dagligvarehandler`, med ETag og `if-match`. En samtidig endring gir en ny runde. Lagringen legger bare til nye nøkler med `flettEksport`. Andre handleturer, ukjente felt og prioriteter står.
 - **Utfall per kvittering:**
   - **Lagret:** kvitteringen er ny og lagres.

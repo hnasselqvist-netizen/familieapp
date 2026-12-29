@@ -55,7 +55,13 @@ export type UavklartGrunn =
   /** Bankposten er ikke ferdig plassert, eller ikke ført på Dagligvarer. */
   | "ikke_dagligvarer"
   /** Bankposten er delt mellom Dagligvarer og andre poster. */
-  | "delt_post";
+  | "delt_post"
+  /** Bankposten kan like gjerne høre til en annen kvittering. */
+  | "flere_kvitteringer"
+  /** Ingen linjer, eller noen linjer mangler beløp. */
+  | "ufullstendige_linjer"
+  /** Linjesummen (netto etter rabatt) stemmer ikke med totalen. */
+  | "linjesum_avvik";
 
 export type HandleturBetaling =
   | {

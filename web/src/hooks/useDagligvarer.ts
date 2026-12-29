@@ -5,6 +5,7 @@ import {
   type Forhandsvisning,
   type IkkeLest,
   type Lagringsresultat,
+  type Utdatert,
   forhandsvisImport,
   lagreImport,
 } from "@data/dagligvareImport.repository";
@@ -40,7 +41,7 @@ export interface UseDagligvarerResult {
   /** Lagrer bunken én gang (se `lagreImport`). Avvises mens porten er av. */
   lagre: (
     f: DagligvareForhandsvisning,
-  ) => Promise<Lagringsresultat | IkkeLest | { type: "ukjent" }>;
+  ) => Promise<Lagringsresultat | IkkeLest | Utdatert | { type: "ukjent" }>;
 }
 
 /** Bare lesing av lagrede handleturer (Dagligvarer-drilldown). */

@@ -28,6 +28,16 @@ import { advarsler, summer, type Advarsel, type Varelinjesummer } from "./vareli
 type Raa = Record<string, unknown>;
 const erObjekt = (v: unknown): v is Raa => !!v && typeof v === "object" && !Array.isArray(v);
 const heltall = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
+/**
+ * Største beløp (øre, absoluttverdi) i en bunke: 100 mill. kr. Langt innenfor
+ * `Number.MAX_SAFE_INTEGER`, også summert over mange linjer.
+ */
+export const MAKS_ORE = 10_000_000_000;
+/** Et sikkert heltall i øre innenfor `MAKS_ORE`. */
+const ore = (v: unknown): v is number =>
+  typeof v === "number" && Number.isSafeInteger(v) && Math.abs(v) <= MAKS_ORE;
+/** Lengste kilde-ID. Holder nøkkelen godt under RTDBs 768 byte også ved full koding. */
+export const MAKS_KILDEID = 60;
 const ikkeTom = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 const ARTER = new Set(["vare", "pant", "retur", "justering"]);
 
@@ -73,16 +83,16 @@ function tolkLinje(raw: unknown, i: number): TrumfLinjeInn | string {
     l.enhet = raw.enhet;
   }
   if (raw.enhetsprisOre !== undefined) {
-    if (!heltall(raw.enhetsprisOre) || raw.enhetsprisOre < 0)
+    if (!ore(raw.enhetsprisOre) || raw.enhetsprisOre < 0)
       return `linje ${i + 1} har ugyldig enhetspris`;
     l.enhetsprisOre = raw.enhetsprisOre;
   }
   if (raw.belopOre !== undefined) {
-    if (!heltall(raw.belopOre)) return `linje ${i + 1} har ugyldig beløp`;
+    if (!ore(raw.belopOre)) return `linje ${i + 1} har ugyldig beløp`;
     l.belopOre = raw.belopOre;
   }
   if (raw.rabattOre !== undefined) {
-    if (!heltall(raw.rabattOre) || raw.rabattOre < 0) return `linje ${i + 1} har ugyldig rabatt`;
+    if (!ore(raw.rabattOre) || raw.rabattOre < 0) return `linje ${i + 1} har ugyldig rabatt`;
     l.rabattOre = raw.rabattOre;
   }
   return l;
@@ -91,10 +101,11 @@ function tolkLinje(raw: unknown, i: number): TrumfLinjeInn | string {
 function tolkKvittering(raw: unknown): TrumfKvitteringInn | string {
   if (!erObjekt(raw)) return "kvitteringen er ikke et objekt";
   if (!ikkeTom(raw.kildeId)) return "kildeId mangler";
+  if (raw.kildeId.trim().length > MAKS_KILDEID) return `kildeId er lengre enn ${MAKS_KILDEID} tegn`;
   if (!ikkeTom(raw.butikk)) return "butikk mangler";
   if (!ikkeTom(raw.kjede)) return "kjede mangler";
   if (!gyldigDato(raw.dato)) return "dato må være YYYY-MM-DD";
-  if (!heltall(raw.totalOre)) return "totalOre må være et heltall";
+  if (!ore(raw.totalOre)) return "totalOre må være et sikkert heltall i øre";
   if (!Array.isArray(raw.linjer)) return "linjer mangler";
   const linjer: TrumfLinjeInn[] = [];
   for (const [i, l] of raw.linjer.entries()) {
@@ -211,9 +222,21 @@ export const innholdId = (k: TrumfKvitteringInn): string =>
     }),
   );
 
-/** RTDB-nøkkelen for en kilde-ID (`.#$[]/` og kontrolltegn er ikke lov i nøkler). */
+/**
+ * RTDB-nøkkelen for en kilde-ID. Entydig (injektiv): `A–Z a–z 0–9 _ -` står
+ * som de er, og alle andre tegn skrives som `~XX` per UTF-8-byte (`~` selv
+ * blir `~7E`). To ulike kilde-ID-er gir derfor aldri samme nøkkel, og
+ * nøkkelen inneholder aldri `.#$[]/` eller kontrolltegn.
+ */
 export function handleturNokkel(kildeId: string): string {
-  return /^[A-Za-z0-9_-]{1,120}$/.test(kildeId) ? `trumf-${kildeId}` : `trumf-h${hash(kildeId)}`;
+  let ut = "trumf-";
+  for (const tegn of kildeId) {
+    if (/^[A-Za-z0-9_-]$/.test(tegn)) ut += tegn;
+    else
+      for (const b of new TextEncoder().encode(tegn))
+        ut += `~${b.toString(16).toUpperCase().padStart(2, "0")}`;
+  }
+  return ut;
 }
 
 export interface HandleturSummer extends Varelinjesummer {
@@ -296,7 +319,8 @@ const uavklart = (grunn: UavklartGrunn): HandleturBetaling => ({ status: "uavkla
 
 /**
  * Koblingsforslag for én kvittering. Koblet bare når nøyaktig én kandidat
- * finnes, den ikke er brukt av en annen handletur, ingen kvittering allerede
+ * finnes, den ikke er brukt av en annen handletur, ingen annen kvittering
+ * like gjerne kan høre til den (`omstridte`), ingen kvittering allerede
  * hører til den, og hele den matchede posten er bekreftet ført på
  * Dagligvarer (ferdig hendelse, alle fordelinger på Dagligvarer, summen lik
  * bankbeløpet). Ellers «Betaling uavklart» med grunn. Ingen ny bankpost.
@@ -306,12 +330,14 @@ export function vurderBetaling(
   grunnlag: Bankgrunnlag,
   budgetGroups: readonly BudsjettGruppe[],
   brukte: ReadonlySet<string>,
+  omstridte: ReadonlySet<string> = new Set(),
 ): HandleturBetaling {
   const kandidater = finnKandidater(k, grunnlag.transaksjoner);
   if (kandidater.length === 0) return uavklart("ingen_kandidat");
   if (kandidater.length > 1) return uavklart("flere_kandidater");
   const t = kandidater[0]!;
   if (brukte.has(t.id)) return uavklart("bankpost_brukt");
+  if (omstridte.has(t.id)) return uavklart("flere_kvitteringer");
   const hendelse = grunnlag.hendelser.find((h) => h && h.transaksjonId === t.id);
   const harKvittering =
     !!hendelse?.receiptId ||
@@ -342,6 +368,17 @@ export function vurderBetaling(
     plasseringId: foerste.plasseringId,
     plasseringNavn: foerste.plasseringNavn,
   };
+}
+
+/**
+ * Linjene er fullstendige og avstemt mot totalen: minst én linje, alle med
+ * beløp, og linjesummen (netto etter rabatt) lik totalen. Ellers grunnen.
+ * Mengde × enhetspris som ikke stemmer, er bare informasjon og stopper ikke.
+ */
+export function linjeavstemming(s: Varelinjesummer & { antall: number }): UavklartGrunn | null {
+  if (s.antall === 0 || s.utenBelop > 0) return "ufullstendige_linjer";
+  if (s.differanseOre !== 0) return "linjesum_avvik";
+  return null;
 }
 
 // ── Planlegging av én samlet lagring ─────────────────────────────────────
@@ -381,10 +418,52 @@ function brukteBankposter(eksisterende: Readonly<Record<string, unknown>>): Set<
 }
 
 /**
+ * Bankposter som er kandidat for mer enn én kvittering: de nye i bunken
+ * (uansett linjer) og lagrede handleturer med uavklart betaling.
+ */
+function omstridteBankposter(
+  nye: readonly TrumfKvitteringInn[],
+  eksisterende: Readonly<Record<string, unknown>>,
+  transaksjoner: readonly TransaksjonRecord[],
+): Set<string> {
+  const lagredeUavklarte = Object.values(eksisterende).flatMap((v) =>
+    erObjekt(v) &&
+    erObjekt(v.betaling) &&
+    v.betaling.status !== "koblet" &&
+    ikkeTom(v.kildeId) &&
+    typeof v.butikk === "string" &&
+    typeof v.kjede === "string" &&
+    gyldigDato(v.dato) &&
+    ore(v.totalOre)
+      ? [
+          {
+            kildeId: v.kildeId,
+            butikk: v.butikk,
+            kjede: v.kjede,
+            dato: v.dato,
+            totalOre: v.totalOre,
+            linjer: [],
+          },
+        ]
+      : [],
+  );
+  const antall = new Map<string, number>();
+  for (const k of [...nye, ...lagredeUavklarte]) {
+    for (const t of finnKandidater(k, transaksjoner)) antall.set(t.id, (antall.get(t.id) ?? 0) + 1);
+  }
+  return new Set([...antall].filter(([, n]) => n > 1).map(([id]) => id));
+}
+
+/**
  * Planlegger lagringen av bunken mot fersk `dagligvarehandler`-node og fersk
  * bankgrunnlag. Per kvittering: identisk gjentakelse er «allerede», samme
  * kildeId med annet innhold er «konflikt» (ingen overskriving), ellers «ny».
- * En bankpost kobles til høyst én handletur, også innen samme bunke.
+ *
+ * En ny handletur kobles bare når linjene er avstemt (`linjeavstemming`).
+ * En bankpost kobles til høyst én handletur: lagrede koblinger står, og en
+ * bankpost som er kandidat for mer enn én kvittering (nye i bunken eller
+ * lagrede uavklarte) kobles ikke for noen av dem. Rekkefølgen i bunken
+ * avgjør derfor ingenting.
  */
 export function planleggImport(
   kvitteringer: readonly TrumfKvitteringInn[],
@@ -394,10 +473,19 @@ export function planleggImport(
   naa: string,
 ): ImportPlan {
   const brukte = brukteBankposter(eksisterende);
+  const nokler = kvitteringer.map((k) => handleturNokkel(k.kildeId));
+  if (new Set(nokler).size !== nokler.length) {
+    throw new Error("To kvitteringer i bunken har samme kildenøkkel. Ingenting planlegges.");
+  }
+  const omstridte = omstridteBankposter(
+    kvitteringer.filter((_, i) => !erObjekt(eksisterende[nokler[i]!])),
+    eksisterende,
+    grunnlag.transaksjoner,
+  );
   const rader: ImportRad[] = [];
   const skriv: Record<string, Handletur> = {};
-  for (const k of kvitteringer) {
-    const nokkel = handleturNokkel(k.kildeId);
+  for (const [i, k] of kvitteringer.entries()) {
+    const nokkel = nokler[i]!;
     const varelinjer = tilVarelinjer(k);
     const id = innholdId(k);
     const lagret = eksisterende[nokkel];
@@ -412,8 +500,10 @@ export function planleggImport(
       });
       continue;
     }
-    const betaling = vurderBetaling(k, grunnlag, budgetGroups, brukte);
-    if (betaling.status === "koblet") brukte.add(betaling.transaksjonId);
+    const avvik = linjeavstemming({ ...summerte, antall: varelinjer.length });
+    const betaling = avvik
+      ? uavklart(avvik)
+      : vurderBetaling(k, grunnlag, budgetGroups, brukte, omstridte);
     const handletur: Handletur = {
       kilde: "trumf",
       kildeId: k.kildeId,

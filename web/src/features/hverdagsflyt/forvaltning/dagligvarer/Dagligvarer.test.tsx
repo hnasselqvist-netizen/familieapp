@@ -82,6 +82,7 @@ function forhandsvisning() {
     [
       kv("sikker"),
       kv("uten-bank", { totalOre: 4_200, linjer: [{ tekst: "Brød", belopOre: 4_000 }] }),
+      kv("uten-treff", { totalOre: 3_000, linjer: [{ tekst: "Ost", belopOre: 3_000 }] }),
       kv("lagret", { totalOre: 8 }),
     ],
     lagret,
@@ -112,12 +113,18 @@ describe("DagligvarerView", () => {
     render(<DagligvarerView {...props({ forhandsvisning: forhandsvisning() })} />);
     const fv = screen.getByRole("region", { name: "Forhåndsvisning" });
     expect(
-      within(fv).getByText("2 nye · 0 allerede lagret · 1 konflikter · 1 ugyldige"),
+      within(fv).getByText("3 nye · 0 allerede lagret · 1 konflikter · 1 ugyldige"),
     ).toBeTruthy();
     expect(within(fv).getByText("Koblet til bankposten på Dagligvarer")).toBeTruthy();
     expect(
       within(fv).getByText(
         "Betaling uavklart: ingen bankpost med samme beløp, butikk og dato. Påvirker ikke Dagligvarer-summen.",
+      ),
+    ).toBeTruthy();
+    // Beløpsavvik: ikke koblet, årsaken vises og linjene beholdes.
+    expect(
+      within(fv).getByText(
+        "Betaling uavklart: linjesummen stemmer ikke med kvitteringens total. Påvirker ikke Dagligvarer-summen.",
       ),
     ).toBeTruthy();
     expect(
@@ -129,7 +136,7 @@ describe("DagligvarerView", () => {
     await userEvent.click(within(fv).getAllByText("Vis 2 linjer")[0]!);
     expect(within(fv).getByText("Pant, retur og justering")).toBeTruthy();
     expect(within(fv).getByText("Rabatt (trukket fra)")).toBeTruthy();
-    expect(within(fv).getAllByText("Lagre 2 handleturer")).toHaveLength(1);
+    expect(within(fv).getAllByText("Lagre 3 handleturer")).toHaveLength(1);
   });
 
   it("lagring tilbys bare når noe er nytt og skriveporten er på", async () => {
@@ -137,12 +144,12 @@ describe("DagligvarerView", () => {
     const { rerender } = render(
       <DagligvarerView {...props({ forhandsvisning: forhandsvisning(), onLagre })} />,
     );
-    await userEvent.click(screen.getByRole("button", { name: "Lagre 2 handleturer" }));
+    await userEvent.click(screen.getByRole("button", { name: "Lagre 3 handleturer" }));
     expect(onLagre).toHaveBeenCalledTimes(1);
     rerender(
       <DagligvarerView {...props({ forhandsvisning: forhandsvisning(), skrivingAktiv: false })} />,
     );
-    expect(screen.getByRole("button", { name: "Lagre 2 handleturer" })).toHaveProperty(
+    expect(screen.getByRole("button", { name: "Lagre 3 handleturer" })).toHaveProperty(
       "disabled",
       true,
     );

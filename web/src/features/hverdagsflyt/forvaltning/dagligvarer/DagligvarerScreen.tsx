@@ -60,6 +60,13 @@ export function DagligvarerScreen() {
           detaljer,
         });
         setForhand(null);
+      } else if (r.type === "utdatert") {
+        setForhand(null);
+        setMelding({
+          tone: "avvik",
+          tekst:
+            "Forhåndsvisningen hører til en annen familie eller pålogging. Ingenting er lagret. Forhåndsvis bunken på nytt.",
+        });
       } else if (r.type === "ukjent") {
         setMelding({
           tone: "avvik",
