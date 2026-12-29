@@ -879,6 +879,14 @@ describe("full lesing (data_nokler / data_les, data:read)", () => {
   });
 });
 
+/**
+ * opId-er bærer en dato, og en dato eldre enn 30 dager er `utlopt` (skriving.ts,
+ * UTLOP_DAGER). Appen her bruker den ekte klokka, så datoen må følge dagens dato
+ * — ellers blir testen en tidsbombe (main-CI 29.12: «utlopt» i stedet for
+ * «konflikt» for en hardkodet 2026-10-30-opId).
+ */
+const IDAG = new Date().toISOString().slice(0, 10);
+
 describe("generell skriving (data_hent / data_skriv, data:write)", () => {
   beforeEach(() => {
     store.set("families/familie1", {
@@ -903,7 +911,7 @@ describe("generell skriving (data_hent / data_skriv, data:write)", () => {
     );
     expect(hentet.verdi).toEqual({ navn: "Taco" });
     const inn = {
-      opId: "2026-10-30_http0001",
+      opId: `${IDAG}_http0001`,
       ops: [{ sti: "mealLibrary/m1/navn", type: "set", verdi: "Fisketaco", forventet: "mangler" }],
     };
     // Feil forventet: konflikt med detaljer, ingenting skrevet.
@@ -914,7 +922,7 @@ describe("generell skriving (data_hent / data_skriv, data:write)", () => {
     expect(store.get("families/familie1/mealLibrary/m1")).toEqual({ navn: "Taco" });
 
     const riktig = {
-      opId: "2026-10-30_http0002",
+      opId: `${IDAG}_http0002`,
       ops: [
         {
           sti: "mealLibrary/m1",
@@ -942,7 +950,7 @@ describe("generell skriving (data_hent / data_skriv, data:write)", () => {
   it("uten data:write: insufficient_scope med utfordring for data:write, og ingen skriving", async () => {
     const { client, kall } = await verktoy("data:read");
     const r = await kall("data_skriv", {
-      opId: "2026-10-30_scope001",
+      opId: `${IDAG}_scope001`,
       ops: [{ sti: "x", type: "set", verdi: 1, forventet: "mangler" }],
     });
     expect(errorPayload(r).error).toBe("insufficient_scope");
@@ -968,7 +976,7 @@ describe("generell skriving (data_hent / data_skriv, data:write)", () => {
     ];
     for (const [i, op] of forsok.entries()) {
       const r = await kall("data_skriv", {
-        opId: `2026-10-30_vern000${i}`,
+        opId: `${IDAG}_vern000${i}`,
         ops: [op],
         familyId: "familie2",
       });
@@ -995,7 +1003,7 @@ describe("generell skriving (data_hent / data_skriv, data:write)", () => {
         params: {
           name: "data_skriv",
           arguments: {
-            opId: "2026-10-30_stor00001",
+            opId: `${IDAG}_stor00001`,
             ops: [
               { sti: "stor", type: "set", verdi: "x".repeat(300 * 1024), forventet: "mangler" },
             ],
@@ -1011,7 +1019,7 @@ describe("generell skriving (data_hent / data_skriv, data:write)", () => {
     store.removeMember("familie1", "uid-1");
     const { client, kall } = await verktoy();
     const r = await kall("data_skriv", {
-      opId: "2026-10-30_medlem01",
+      opId: `${IDAG}_medlem01`,
       ops: [{ sti: "x", type: "set", verdi: 1, forventet: "mangler" }],
     });
     expect(errorPayload(r).error).toBe("not_member");
