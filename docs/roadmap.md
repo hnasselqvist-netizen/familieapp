@@ -3,8 +3,8 @@
 ## Arbeidsrekkefølge 29.12.2026
 
 - **Pakket:** Publisert 29.12 med Hosting [52564600008](https://github.com/hnasselqvist-netizen/familieapp/actions/runs/52564600008) på `c4c9ba554341030a7a45fae204ba427977535877` etter fire grønne main-CI-jobber. Offentlig skrivefri kontroll bekreftet `assets/index-DSSyjUTI.js` og aktivt statusvalg. Hosting-versjon `41855f5f4561b3c5`. Første ekte bruk følges separat.
-- **Neste leveranse:** Engangsopprydding i varebasen før første versjon av dagligvaredetaljer. Se #20 8191920073, 8192213625 og 8192454217. Kontrolltårnet utfører dataoppryddingen. Claude leverer eventuell kode som trengs. Registreringsflyten utsettes.
-- **Deretter:** Dagligvaredetaljer (#59). De to betalingene fra Trumf-prøven står uavklart. MCP-rettingen ligger fortsatt pauset på `7a38b12`.
+- **Neste leveranse:** Første Trumf-versjon i Dagligvarer. Oppdrag #59 8194721005. Import av strukturerte varelinjer, skrivefri forhåndsvisning og visning fra Dagligvarer. De to betalingene fra Trumf-prøven står uavklart.
+- **Parkert:** Varebaseoppryddingen krever en ny operatør-CLI og separat kjøring, se #20 8194654246 og 8194708352. Registreringsflyten utsettes. MCP-rettingen ligger fortsatt pauset på `7a38b12`.
 
 ## Overstyrende beslutninger fra Helen 20.11.2026
 
