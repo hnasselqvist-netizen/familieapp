@@ -116,12 +116,29 @@ function linjeTekst(l: Varelinje): string {
 
 /** Lesevisning (porten av, eller ingen skrivetilgang). */
 export function VarelinjerVisning({ r }: { r: KvitteringRecord }) {
-  const linjer = parseVarelinjer(r.varelinjer);
+  return <VarelinjeListe linjer={parseVarelinjer(r.varelinjer)} total={r.total} />;
+}
+
+/**
+ * Lesevisning av varelinjer med summer og avvik mot `total` (kroner). Brukes
+ * av kvitteringene og av dagligvaredetaljene fra Trumf (#59, ordre 8194721005).
+ */
+export function VarelinjeListe({
+  linjer,
+  total,
+  tittel = "Varelinjer",
+  forklaring = true,
+}: {
+  linjer: readonly Varelinje[];
+  total?: number;
+  tittel?: string;
+  forklaring?: boolean;
+}) {
   if (linjer.length === 0) return null;
   return (
-    <section className={styles.seksjon} aria-label="Varelinjer">
-      <h3 className={styles.tittel}>Varelinjer</h3>
-      <Forklaring />
+    <section className={styles.seksjon} aria-label={tittel}>
+      <h3 className={styles.tittel}>{tittel}</h3>
+      {forklaring && <Forklaring />}
       <ul className={styles.liste}>
         {linjer.map((l) => {
           const n = nettoOre(l);
@@ -138,7 +155,7 @@ export function VarelinjerVisning({ r }: { r: KvitteringRecord }) {
           );
         })}
       </ul>
-      <Oppsummering linjer={linjer} total={r.total} />
+      <Oppsummering linjer={linjer} total={total} />
     </section>
   );
 }

@@ -18,6 +18,8 @@ import {
   tolkBunke,
   vurderBetaling,
 } from "./dagligvarer";
+// Det dokumenterte, syntetiske eksempelet (docs/arkitektur/dagligvarer-trumf.md).
+import eksempelJson from "../../../../docs/arkitektur/dagligvarer-trumf.eksempel.json?raw";
 
 // ── Syntetiske data ──────────────────────────────────────────────────────
 
@@ -441,5 +443,20 @@ describe("lesHandleturer", () => {
     expect(r[1]!.varelinjer).toHaveLength(1);
     expect(handleturForTransaksjon(r, "t1")?.kildeId).toBe("trumf-001");
     expect(handleturForTransaksjon(r, "t9")).toBeUndefined();
+  });
+});
+
+describe("dokumentert eksempel", () => {
+  it("docs/arkitektur/dagligvarer-trumf.eksempel.json er gyldig og summerer til totalen", () => {
+    const raw: unknown = JSON.parse(eksempelJson);
+    const { kvitteringer, feil } = tolkBunke(raw);
+    expect(feil).toEqual([]);
+    expect(kvitteringer).toHaveLength(1);
+    const k = kvitteringer[0]!;
+    const s = summerHandletur(tilVarelinjer(k), k.totalOre);
+    expect(s.differanseOre).toBe(0);
+    expect(s.rabattOre).toBe(1500);
+    expect(s.pantReturOre).toBe(300);
+    expect(s.advarsler).toEqual([]);
   });
 });

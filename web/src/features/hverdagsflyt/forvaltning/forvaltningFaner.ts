@@ -42,7 +42,7 @@ export const FORVALTNING_FANER: readonly Fane[] = [
     til: "/forvaltning/kvitteringer",
     navn: "Kvitteringer",
     ikon: "receipt-text",
-    hjem: ["/forvaltning/kvitteringer"],
+    hjem: ["/forvaltning/kvitteringer", "/forvaltning/dagligvarer"],
   },
   {
     til: "/forvaltning/okonomi",

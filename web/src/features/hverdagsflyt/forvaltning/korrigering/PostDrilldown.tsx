@@ -2,9 +2,12 @@ import { useMemo, useState } from "react";
 import { Modal } from "@components/Modal";
 import type { HendelseDrillDownRad } from "@domain/budsjettfamilie/budsjettfamilie";
 import { byggAlleMalPoster } from "@domain/forsoning/fordeling";
+import { useHandleturer } from "@hooks/useDagligvarer";
 import { useHendelseKommentar } from "@hooks/useHendelseKommentar";
 import { useKorrigering } from "@hooks/useKorrigering";
+import type { BudsjettPost } from "@app-types/budsjettfamilie";
 import { DrilldownModal } from "../budsjettfamilie/DrilldownModal";
+import { dagligvareDrilldown } from "../dagligvarer/DagligvareDetaljer";
 import { RedigerKvittering } from "../kvitteringer/KvitteringPaneler";
 import { KorrigerHendelseModal } from "./KorrigerHendelseModal";
 
@@ -12,6 +15,9 @@ export interface PostDrilldownProps {
   tittel: string;
   rader: HendelseDrillDownRad[];
   onClose: () => void;
+  /** Posten og måneden bak radene. Gir dagligvaredetaljer under Dagligvarer (#59). */
+  post?: BudsjettPost;
+  monthKey?: string;
 }
 
 /**
@@ -22,8 +28,14 @@ export interface PostDrilldownProps {
  *
  * Med forsoningsporten av er det samme rene visning som før.
  */
-export function PostDrilldown({ tittel, rader, onClose }: PostDrilldownProps) {
+export function PostDrilldown({ tittel, rader, onClose, post, monthKey }: PostDrilldownProps) {
   const kor = useKorrigering();
+  const handleturer = useHandleturer();
+  const dv = useMemo(
+    () => dagligvareDrilldown(post, monthKey, rader, kor.budgetGroups, kor.hendelser, handleturer),
+    [post, monthKey, rader, kor.budgetGroups, kor.hendelser, handleturer],
+  );
+  const ekstra = dv ? { topp: dv.topp, detaljer: dv.detaljer } : {};
   const kom = useHendelseKommentar();
   const [korrigerHendelseId, setKorrigerHendelseId] = useState<string | null>(null);
   const [korrigerReceiptId, setKorrigerReceiptId] = useState<string | null>(null);
@@ -33,7 +45,7 @@ export function PostDrilldown({ tittel, rader, onClose }: PostDrilldownProps) {
   );
 
   if (!kor.skrivingAktiv) {
-    return <DrilldownModal tittel={tittel} rader={rader} onClose={onClose} />;
+    return <DrilldownModal tittel={tittel} rader={rader} onClose={onClose} {...ekstra} />;
   }
 
   const hendelse = korrigerHendelseId
@@ -51,6 +63,7 @@ export function PostDrilldown({ tittel, rader, onClose }: PostDrilldownProps) {
         onClose={onClose}
         onVelgHendelse={setKorrigerHendelseId}
         onVelgKvittering={setKorrigerReceiptId}
+        {...ekstra}
       />
       {receipt && (
         <Modal

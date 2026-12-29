@@ -9,6 +9,7 @@ import { MatLayout } from "@features/hverdagsflyt/mat/MatLayout";
 import { RecipesScreen } from "@features/hverdagsflyt/mat/kokebok/RecipesScreen";
 import { PlanScreen } from "@features/hverdagsflyt/mat/plan/PlanScreen";
 import { ArsbudsjettScreen } from "@features/hverdagsflyt/forvaltning/arsbudsjett/ArsbudsjettScreen";
+import { DagligvarerScreen } from "@features/hverdagsflyt/forvaltning/dagligvarer/DagligvarerScreen";
 import { KvitteringsinnboksScreen } from "@features/hverdagsflyt/forvaltning/kvitteringer/KvitteringsinnboksScreen";
 import { TransaksjonsoversiktScreen } from "@features/hverdagsflyt/forvaltning/transaksjoner/TransaksjonsoversiktScreen";
 import { RegelsenterScreen } from "@features/hverdagsflyt/forvaltning/regelsenter/RegelsenterScreen";
@@ -79,6 +80,9 @@ export const routes: RouteObject[] = [
           { path: "regelsenter", element: <RegelsenterScreen /> },
           // Skriver receipts bak forsoningsporten (ADR 0002).
           { path: "kvitteringer", element: <KvitteringsinnboksScreen /> },
+          // Dagligvaredetaljer fra Trumf (#59): skriver bare sin egen node,
+          // `dagligvarehandler`, bak forsoningsporten.
+          { path: "dagligvarer", element: <DagligvarerScreen /> },
           // Bankimport/behandling: skriver transaksjoner/hendelser bak
           // forsoningsporten (ADR 0002).
           { path: "transaksjoner", element: <TransaksjonsoversiktScreen /> },
