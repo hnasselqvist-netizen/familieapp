@@ -552,6 +552,9 @@ describe("alle skriveformer over ekte MCP-HTTP mot emulatoren", () => {
       getKey: idp.getKey,
       audit: { event: () => {} },
       dataWritesEnabled: true,
+      // Fast klokke som opId-datoene i denne blokken er laget for; med den ekte
+      // klokka blir de `utlopt` etter 30 dager (tidsbombe, main-CI 29.12).
+      now: () => new Date(NAA),
     });
     server = createServer((req, res) => void handler(req, res));
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
