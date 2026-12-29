@@ -159,6 +159,8 @@ export function OmradeGrupper({
             bf.gyldigeObservasjonIder,
           )}
           onClose={() => setDrilldownItem(null)}
+          post={drilldownItem}
+          {...(bf.monthKey ? { monthKey: bf.monthKey } : {})}
         />
       )}
     </>

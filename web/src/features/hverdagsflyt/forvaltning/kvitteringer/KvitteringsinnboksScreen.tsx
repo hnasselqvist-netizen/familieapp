@@ -1,4 +1,4 @@
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { FRA_PARAM } from "@components/fraLenke";
 import { Retur } from "@components/Retur";
 import { erKvitteringKlarForKobling } from "@domain/gangen/gangen";
@@ -50,6 +50,9 @@ export function KvitteringsinnboksScreen() {
         onUtfor={inn.utfor}
         onLagreVarelinjer={inn.lagreVarelinjer}
       />
+      <Link to="/forvaltning/dagligvarer" className={styles.driveLenke}>
+        Dagligvaredetaljer fra Trumf ›
+      </Link>
     </>
   );
 }

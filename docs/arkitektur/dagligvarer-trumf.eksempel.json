@@ -1,0 +1,49 @@
+{
+  "format": "hverdagsflyt.dagligvarer.v1",
+  "kilde": "trumf",
+  "kvitteringer": [
+    {
+      "kildeId": "EKSEMPEL-0001",
+      "butikk": "KIWI Eksempelveien",
+      "kjede": "KIWI",
+      "dato": "2026-12-01",
+      "totalOre": 15770,
+      "linjer": [
+        {
+          "tekst": "Lettmelk 1 l",
+          "originaltekst": "LETTMELK 1L",
+          "mengde": 2,
+          "enhet": "stk",
+          "enhetsprisOre": 2290,
+          "belopOre": 4580
+        },
+        {
+          "tekst": "Epler",
+          "originaltekst": "EPLER RØDE LØSVEKT",
+          "mengde": 0.852,
+          "enhet": "kg",
+          "enhetsprisOre": 3990,
+          "belopOre": 3400
+        },
+        {
+          "tekst": "Kyllingfilet",
+          "originaltekst": "KYLLINGFILET 400G",
+          "belopOre": 8990,
+          "rabattOre": 1500
+        },
+        {
+          "tekst": "Pant",
+          "originaltekst": "PANT 2,00",
+          "art": "pant",
+          "belopOre": 400
+        },
+        {
+          "tekst": "Pantelapp",
+          "originaltekst": "PANTELAPP",
+          "art": "retur",
+          "belopOre": -100
+        }
+      ]
+    }
+  ]
+}

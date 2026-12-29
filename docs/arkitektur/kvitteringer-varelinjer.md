@@ -50,3 +50,5 @@ Varelinjene ligger i kvitteringsvinduet i `/forvaltning/kvitteringer`, under for
 - **Utkastet bevares** ved feil og konflikt, og ved levende endring fra en annen enhet. En lagring fra en annen enhet tas bare inn når brukeren ikke har ulagrede endringer. Ved konflikt kan brukeren lagre sin versjon likevel eller forkaste sin.
 - **Vinduet lukkes ikke** hvis kvitteringen blir ferdig koblet eller forkastet andre steder.
 - **Lukkevern:** ingen vei ut av vinduet kaster et ulagret varelinjeutkast eller en pågående varelinjelagring stille. Det gjelder «Lagre endringer» og «Forkast» på kvitteringen, Lukk, ✕ og bakgrunnen. Kvitteringen lagres eller forkastes som valgt, men vinduet blir stående med utkastet og et eksplisitt valg: lagre varelinjene eller «Forkast varelinjene og lukk». Mens en varelinjelagring pågår, kan vinduet ikke lukkes. Varelinjer lagres aldri som bieffekt av den økonomiske lagringen.
+
+Se også [`dagligvarer-trumf.md`](dagligvarer-trumf.md): første Trumf-versjon bruker samme `Varelinje` og samme summeringsregler for handleturer i en egen node.
