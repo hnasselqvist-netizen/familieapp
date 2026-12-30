@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Handletur } from "@app-types/dagligvarer";
-import { dagligvarehendelser, grupperDagligvarer, kategorinokkel } from "./dagligvareoversikt";
+import {
+  dagligvarehendelser,
+  filtrerDagligvarehendelser,
+  grupperDagligvarer,
+  gyldigKategori,
+  kategorinokkel,
+  lesKategorier,
+} from "./dagligvareoversikt";
+import { EIERE, type Dagligvareeier } from "./dagligvareeiere";
+import { nettoOre } from "./varelinjer";
 
 const linjer: Handletur["varelinjer"] = [
   { id: "1", art: "vare", tekst: "Lettmelk", belopOre: 4000, rabattOre: 500 },
@@ -110,5 +119,122 @@ describe("Dagligvareoversikt", () => {
       ["Kvittering uten avstemte varelinjer", 10000],
       ["Mangler kvittering", 9500],
     ]);
+  });
+  it("leser og viser begge de nye underkategoriene", () => {
+    const vare = (id: string, tekst: string) => ({ id, tekst, art: "vare" as const, belopOre: 50 });
+    const kaffe = vare("1", "Kaffe");
+    const bolle = vare("2", "Bolle");
+    const drikke = { kategori: "Drikke", underkategori: "Annen" };
+    const snacks = { kategori: "Snacks", underkategori: "Søtbakst" };
+    expect(gyldigKategori(drikke)).toBe(true);
+    expect(gyldigKategori(snacks)).toBe(true);
+    expect(gyldigKategori({ ...snacks, kategori: "Drikke" })).toBe(false);
+
+    const tilordninger = lesKategorier({
+      [kategorinokkel(kaffe)!]: drikke,
+      [kategorinokkel(bolle)!]: snacks,
+    });
+    const [rad] = dagligvarehendelser(grunnlag).filter((h) => h.linjer.length > 0);
+    const grupper = grupperDagligvarer(
+      [{ ...rad!, ore: 100, linjer: [kaffe, bolle] }],
+      tilordninger,
+      "kategori",
+    );
+    expect(grupper.map(({ navn, detaljer }) => [navn, detaljer[0]?.navn])).toEqual([
+      ["Drikke", "Annen"],
+      ["Snacks", "Søtbakst"],
+    ]);
+  });
+
+  it("filtrerer avstemte varelinjer, butikk og refusjoner uten å endre Alle", () => {
+    const h1 = grunnlag.hendelser[0]!;
+    const andeler = [
+      { person: "Helen", prosent: 50 },
+      { person: "Eivind", prosent: 50 },
+    ];
+    const rader = dagligvarehendelser({
+      ...grunnlag,
+      hendelser: [
+        {
+          ...h1,
+          fordelinger: [
+            { plasseringId: "mat", belop: 33.33, eiere: andeler },
+            {
+              plasseringId: "eldre-mat",
+              belop: 66.67,
+              eiere: [{ person: "Felles", prosent: 100 }],
+            },
+          ],
+        },
+        {
+          ...h1,
+          id: "retur",
+          transaksjonId: null,
+          kilde: "manuell",
+          fordelinger: [{ plasseringId: "mat", belop: -0.03, eiere: andeler }],
+        },
+      ],
+    });
+    const forventet = { Felles: 6667, Helen: 1665, Eivind: 1665, "Uavklart eier": 0 };
+    for (const eier of EIERE) {
+      const valgt = filtrerDagligvarehendelser(rader, eier);
+      expect(valgt.reduce((sum, rad) => sum + rad.ore, 0)).toBe(forventet[eier]);
+      expect(
+        grupperDagligvarer(valgt, {}, "kategori", eier).reduce((sum, g) => sum + g.ore, 0),
+      ).toBe(forventet[eier]);
+      expect(grupperDagligvarer(valgt, {}, "butikk", eier).reduce((sum, g) => sum + g.ore, 0)).toBe(
+        forventet[eier],
+      );
+    }
+    expect(filtrerDagligvarehendelser(rader, "Alle")).toBe(rader);
+    const original = rader.find((h) => h.id === h1.id)!;
+    expect(original.linjer).toEqual(linjer);
+    for (const linje of original.linjer) {
+      const eierlinjer = EIERE.flatMap((eier) =>
+        filtrerDagligvarehendelser([original], eier).flatMap((rad) => rad.linjer),
+      );
+      expect(
+        eierlinjer.filter((l) => l.id === linje.id).reduce((sum, l) => sum + (nettoOre(l) ?? 0), 0),
+      ).toBe(nettoOre(linje));
+    }
+  });
+
+  it("viser kun dagligvareandelen av blandet handel og skiller private kjøp uten varelinjer", () => {
+    const h1 = grunnlag.hendelser[0]!;
+    const rader = dagligvarehendelser({
+      ...grunnlag,
+      hendelser: [
+        {
+          ...h1,
+          fordelinger: [
+            {
+              plasseringId: "mat",
+              belop: 80,
+              eiere: [
+                { person: "Felles", prosent: 50 },
+                { person: "Helen", prosent: 25 },
+              ],
+            },
+            { plasseringId: "annet", belop: 20, eiere: [{ person: "Eivind", prosent: 100 }] },
+          ],
+        },
+      ],
+    });
+    expect(rader[0]?.eierbelop).toEqual({
+      Felles: 4000,
+      Helen: 2000,
+      Eivind: 0,
+      "Uavklart eier": 2000,
+    });
+    expect(rader[0]?.linjer).toEqual([]);
+    expect(grupperDagligvarer(rader, {}, "kategori").map((g) => [g.navn, g.ore])).toEqual([
+      ["Kvittering uten avstemte varelinjer", 6000],
+      ["Private kjøp uten avstemte varelinjer", 2000],
+    ]);
+    expect(filtrerDagligvarehendelser(rader, "Eivind")).toEqual([]);
+    const helen: Dagligvareeier = "Helen";
+    expect(
+      grupperDagligvarer(filtrerDagligvarehendelser(rader, helen), {}, "kategori", helen)[0]?.ore,
+    ).toBe(2000);
   });
 });
