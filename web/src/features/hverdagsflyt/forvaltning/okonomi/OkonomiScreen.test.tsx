@@ -37,6 +37,7 @@ vi.mock("@hooks/useBudsjettfamilie", () => ({
     kall.push({ node, month });
     return {
       grupper: tilstand.laster && node === "sparingGroups" ? loading : loaded(GRUPPER[node]),
+      grunnlagKlart: true,
       month: month ?? 0,
       setMonth: () => {},
       monthKey: "2026-10",

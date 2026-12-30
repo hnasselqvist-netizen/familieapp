@@ -62,4 +62,6 @@ export interface Kvittering {
   suggestedTransactionId: string | null;
   /** Butikknavn — brukt som visningstekst i Budsjett-familiens drilldown (§index.html linje 9705). */
   merchant?: string;
+  total?: number;
+  varelinjer?: unknown;
 }

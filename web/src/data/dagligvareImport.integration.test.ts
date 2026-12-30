@@ -30,6 +30,7 @@ import {
 } from "./dagligvareImport.repository";
 import { aktivSesjon } from "./auth.repository";
 import { getFirebaseAuth } from "./firebase";
+import { tilordneDagligvarekategori } from "./dagligvarekategorier.repository";
 
 /** Samme regler som hook-laget injiserer. */
 const REGLER = { tolkBunke, planleggImport, endretSidenForhandsvisning };
@@ -364,5 +365,27 @@ describe("Trumf-import mot emulatoren", () => {
     expect(
       await lagreImport(FAM, f, REGLER, GRUPPER, NAA, { fristMs: 5_000, sesjon: sesjon! }),
     ).toMatchObject({ type: "ferdig" });
+  });
+  it("lagrer kategorisering separat uten å overskrive en samtidig tilordning", async () => {
+    const sesjon = aktivSesjon();
+    expect(sesjon).not.toBeNull();
+    if (!sesjon) throw new Error("Mangler emulatorsesjon");
+    const okonomi = await eksport("hendelser");
+    const handleturer = await eksport("dagligvarehandler");
+    const nokkel = "7465737476617265";
+    const kategori = { kategori: "Basisvarer", underkategori: "Brød" };
+    expect(await tilordneDagligvarekategori(FAM, nokkel, kategori, "tidligere-sesjon")).toEqual({
+      type: "byttet",
+    });
+    expect(await tilordneDagligvarekategori(FAM, nokkel, kategori, sesjon)).toMatchObject({
+      type: "lagret",
+    });
+    expect(await tilordneDagligvarekategori(FAM, nokkel, { kategori: "Snacks" }, sesjon)).toEqual({
+      type: "stopp",
+      utfall: "allerede-kategorisert",
+    });
+    expect(await eksport(`dagligvarekategorier/${nokkel}`)).toEqual(kategori);
+    expect(await eksport("hendelser")).toEqual(okonomi);
+    expect(await eksport("dagligvarehandler")).toEqual(handleturer);
   });
 });

@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { dagligvarePoster } from "@domain/forsoning/dagligvarer";
+import { DAGLIGVAREOVERSIKT } from "../dagligvarer/dagligvareoversiktLenke";
 import { Button } from "@components/Button";
 import { GroupAccordion } from "@features/hverdagsflyt/forvaltning/budsjettfamilie/GroupAccordion";
 import { PostMetaModal } from "@features/hverdagsflyt/forvaltning/budsjettfamilie/PostMetaModal";
@@ -89,6 +92,9 @@ export function OmradeGrupper({
   };
   const [drilldownItem, setDrilldownItem] = useState<BudsjettPost | null>(null);
 
+  const dagligvareIder = new Set(
+    node === "budget" ? dagligvarePoster(grupper).map((post) => post.id) : [],
+  );
   return (
     <>
       {grupper.map((gruppe) => (
@@ -107,6 +113,11 @@ export function OmradeGrupper({
             setMetaTarget({ groupId, item });
           }}
           onOpenDrilldown={(item) => setDrilldownItem(item)}
+          postinnhold={(item) =>
+            dagligvareIder.has(item.id) && (
+              <Link to={DAGLIGVAREOVERSIKT}>Se dagligvareoversikt</Link>
+            )
+          }
         />
       ))}
 
