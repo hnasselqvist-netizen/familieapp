@@ -5,19 +5,30 @@ import type { Dagligvarekategori } from "@app-types/dagligvarekategori";
 import type { Varelinje } from "@app-types/forsoning";
 import type { BankHendelse, BankTransaksjon, Kvittering } from "@app-types/gangen";
 import { nettoOre, parseVarelinjer, summer } from "./varelinjer";
+import {
+  EIERE,
+  fordelEierbelop,
+  fordelVarelinjer,
+  tommeEierbelop,
+  type Eierbelop,
+  type Eierfilter,
+} from "./dagligvareeiere";
 
 export const kategorier = {
   "Kjøtt, fisk og egg": ["Kjøtt", "Fisk", "Kylling", "Egg", "Kjøttpålegg"],
   "Frukt og grønt": ["Frukt", "Bær", "Grønnsaker", "Poteter"],
   Basisvarer: ["Brød", "Melk", "Ost", "Pasta og ris", "Mel", "Olje", "Tørrvarer"],
   Ferdigmat: ["Ferdigpizza", "Ferdigretter", "Salater", "Varmretter"],
-  Snacks: ["Godteri", "Nøtter", "Potetgull", "Is"],
-  Drikke: ["Juice", "Iste og saft", "Bris", "Brus", "Øl og alkohol"],
+  Snacks: ["Godteri", "Nøtter", "Potetgull", "Is", "Søtbakst"],
+  Drikke: ["Juice", "Iste og saft", "Bris", "Brus", "Øl og alkohol", "Annen"],
   "Husholdning og hygiene": ["Vaskemidler", "Papirvarer", "Tannpleie", "Telys"],
 } satisfies Record<string, string[]>;
 
 export const MANGLER = "Mangler kvittering";
 export const UTEN_LINJER = "Kvittering uten avstemte varelinjer";
+const PRIVAT_MANGLER = "Private kjøp uten kvittering";
+const PRIVAT_UTEN_LINJER = "Private kjøp uten avstemte varelinjer";
+const UTEN_EIERFORDELTE_LINJER = "Varelinjer uten sikker eierfordeling";
 export const UKATEGORISERT = "Ikke kategorisert";
 
 export function gyldigKategori(verdi: unknown): verdi is Dagligvarekategori {
@@ -53,7 +64,8 @@ export interface Dagligvarehendelse {
   tekst: string;
   ore: number;
   butikk?: string;
-  mangler?: typeof MANGLER | typeof UTEN_LINJER;
+  mangler?: typeof MANGLER | typeof UTEN_LINJER | typeof UTEN_EIERFORDELTE_LINJER;
+  eierbelop: Eierbelop;
   linjer: Varelinje[];
 }
 
@@ -106,13 +118,18 @@ export function dagligvarehendelser(grunnlag: Oversiktsgrunnlag): Dagligvarehend
       if (!rad.dato.startsWith(periode + "-")) continue;
       manederMedHendelse.add(rad.dato.slice(0, 7));
       const eksisterende = bidrag.get(rad.hendelseId);
-      if (eksisterende) eksisterende.ore += Math.round(rad.belop * 100);
-      else
+      const ore = Math.round(rad.belop * 100);
+      const eierbelop = fordelEierbelop(ore, rad.eiere);
+      if (eksisterende) {
+        eksisterende.ore += ore;
+        for (const eier of EIERE) eksisterende.eierbelop[eier] += eierbelop[eier];
+      } else
         bidrag.set(rad.hendelseId, {
           id: rad.hendelseId,
           tekst: rad.tekst,
           dato: rad.dato,
-          ore: Math.round(rad.belop * 100),
+          ore,
+          eierbelop,
           linjer: [],
         });
     }
@@ -133,6 +150,7 @@ export function dagligvarehendelser(grunnlag: Oversiktsgrunnlag): Dagligvarehend
           dato: maned,
           tekst: "Registrert faktiskbeløp",
           ore: Math.round(value.spent * 100),
+          eierbelop: { ...tommeEierbelop(), "Uavklart eier": Math.round(value.spent * 100) },
           linjer: [],
         });
       });
@@ -182,10 +200,40 @@ export interface Oversiktsgruppe extends Oversiktsrad {
   detaljer: Oversiktsrad[];
 }
 
+export function filtrerDagligvarehendelser(
+  hendelser: Dagligvarehendelse[],
+  eier: Eierfilter,
+): Dagligvarehendelse[] {
+  if (eier === "Alle") return hendelser;
+  return hendelser.flatMap((hendelse) => {
+    const ore = hendelse.eierbelop[eier];
+    if (!ore) return [];
+    if (hendelse.mangler) return [{ ...hendelse, ore }];
+    const linjer = fordelVarelinjer(hendelse.linjer, hendelse.ore, hendelse.eierbelop, eier);
+    return [
+      { ...hendelse, ore, linjer, ...(linjer.length ? {} : { mangler: UTEN_EIERFORDELTE_LINJER }) },
+    ];
+  });
+}
+
+function delOppMangel(hendelse: Dagligvarehendelse, eier: Eierfilter): Oversiktsrad[] {
+  const { mangler, eierbelop, ore } = hendelse;
+  if (!mangler) return [];
+  if (mangler === UTEN_EIERFORDELTE_LINJER) return [{ navn: mangler, ore }];
+  const privatNavn = mangler === MANGLER ? PRIVAT_MANGLER : PRIVAT_UTEN_LINJER;
+  if (eier !== "Alle")
+    return [{ navn: eier === "Helen" || eier === "Eivind" ? privatNavn : mangler, ore }];
+  const privatOre = eierbelop.Helen + eierbelop.Eivind;
+  if (!privatOre) return [{ navn: mangler, ore }];
+  const rest = ore - privatOre;
+  return [...(rest ? [{ navn: mangler, ore: rest }] : []), { navn: privatNavn, ore: privatOre }];
+}
+
 export function grupperDagligvarer(
   hendelser: Dagligvarehendelse[],
   tilordninger: Record<string, Dagligvarekategori>,
   visning: "kategori" | "butikk",
+  eier: Eierfilter = "Alle",
 ): Oversiktsgruppe[] {
   const grupper = new Map<string, Oversiktsgruppe>();
   function leggTil(navn: string, detalj: string, ore: number, nokkel?: string) {
@@ -199,9 +247,13 @@ export function grupperDagligvarer(
     else gruppe.detaljer.push({ navn: detalj, ore, ...(nokkel ? { nokkel } : {}) });
   }
   for (const h of hendelser) {
-    if (visning === "butikk")
-      leggTil(h.butikk ?? "Ukjent butikk", h.mangler ?? "Avstemte varelinjer", h.ore);
-    else if (h.mangler) leggTil(h.mangler, h.tekst, h.ore);
+    if (h.mangler) {
+      for (const del of delOppMangel(h, eier)) {
+        if (visning === "butikk") leggTil(h.butikk ?? "Ukjent butikk", del.navn, del.ore);
+        else leggTil(del.navn, h.tekst, del.ore);
+      }
+    } else if (visning === "butikk")
+      leggTil(h.butikk ?? "Ukjent butikk", "Avstemte varelinjer", h.ore);
     else
       for (const linje of h.linjer) {
         const ore = nettoOre(linje) ?? 0;

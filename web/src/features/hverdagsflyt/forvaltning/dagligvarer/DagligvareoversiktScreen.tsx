@@ -2,15 +2,17 @@ import { useId, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Card } from "@components/Card";
 import { RoomHeader } from "@components/RoomHeader";
+import { EIERE, type Eierfilter } from "@domain/forsoning/dagligvareeiere";
 import { dagligvarePoster } from "@domain/forsoning/dagligvarer";
 import {
   dagligvarehendelser,
+  filtrerDagligvarehendelser,
   grupperDagligvarer,
   kategorier,
   UKATEGORISERT,
   type Oversiktsrad,
 } from "@domain/forsoning/dagligvareoversikt";
-import { kronerTekst } from "@domain/forsoning/varelinjer";
+import { kronerTekst, nettoOre } from "@domain/forsoning/varelinjer";
 import { useBudsjettfamilie } from "@hooks/useBudsjettfamilie";
 import { useDagligvarekategorier } from "@hooks/useDagligvarekategorier";
 import { useHandleturer } from "@hooks/useDagligvarer";
@@ -47,6 +49,7 @@ function Dagligvareoversikt() {
   const { kategorier: tilordninger, status, lagre } = useDagligvarekategorier();
   const [ar, settAr] = useState(budsjettar);
   const [maned, settManed] = useState("");
+  const [eier, settEier] = useState<Eierfilter>("Alle");
   const [visning, settVisning] = useState<Visning>("kategori");
   const [valgt, settValgt] = useState<string | null>(null);
   const [tilbakemelding, settTilbakemelding] = useState("");
@@ -65,7 +68,7 @@ function Dagligvareoversikt() {
     ]),
   ].sort((a, b) => b - a);
   const periode = maned ? `${ar}-${maned}` : String(ar);
-  const hendelser = useMemo(
+  const alleHendelser = useMemo(
     () =>
       klar
         ? dagligvarehendelser({
@@ -91,9 +94,10 @@ function Dagligvareoversikt() {
       budsjettar,
     ],
   );
+  const hendelser = filtrerDagligvarehendelser(alleHendelser, eier);
   const total = hendelser.reduce((sum, rad) => sum + rad.ore, 0);
   const dokumentert = hendelser.reduce((sum, rad) => sum + (rad.linjer.length ? rad.ore : 0), 0);
-  const grupper = grupperDagligvarer(hendelser, tilordninger, visning);
+  const grupper = grupperDagligvarer(hendelser, tilordninger, visning, eier);
   const valgtGruppe = grupper.find((gruppe) => gruppe.navn === valgt);
   const tegnDiagram = total > 0 && grupper.every((gruppe) => gruppe.ore >= 0);
   let prosent = 0;
@@ -142,6 +146,26 @@ function Dagligvareoversikt() {
                 ))}
               </select>
             </label>
+            <label>
+              Eier{" "}
+              <select
+                value={eier}
+                onChange={(e) => {
+                  settEier(e.target.value as Eierfilter);
+                  settValgt(null);
+                }}
+              >
+                <option>Alle</option>
+                {EIERE.filter(
+                  (navn) =>
+                    navn !== "Uavklart eier" ||
+                    eier === navn ||
+                    alleHendelser.some((rad) => rad.eierbelop[navn]),
+                ).map((navn) => (
+                  <option key={navn}>{navn}</option>
+                ))}
+              </select>
+            </label>
           </div>
           {!klar ? (
             <p role="status">Laster dagligvarer…</p>
@@ -150,7 +174,7 @@ function Dagligvareoversikt() {
           ) : (
             <>
               <div className={styles.total}>
-                <span>Brukt i perioden</span>
+                <span>{eier === "Alle" ? "Brukt i perioden" : `Brukt i perioden · ${eier}`}</span>
                 <strong>{kronerTekst(total)}</strong>
               </div>
               <section aria-label="Fordeling av dagligvarekostnader" className={styles.fordeling}>
@@ -277,7 +301,9 @@ function Dagligvareoversikt() {
                             <summary>Varelinjer</summary>
                             <ul>
                               {rad.linjer.map((linje) => (
-                                <li key={linje.id}>{linje.tekst}</li>
+                                <li key={linje.id}>
+                                  {linje.tekst} · {kronerTekst(nettoOre(linje) ?? 0)}
+                                </li>
                               ))}
                             </ul>
                           </details>
