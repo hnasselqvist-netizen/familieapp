@@ -22,8 +22,11 @@ import type { BudsjettfamilieNode, BudsjettGruppe, PostMeta } from "@app-types/b
 import { type Loadable, loaded, loading, notLoaded } from "@app-types/status";
 import { useFamilyId } from "./useFamilyId";
 
+const TOM: never[] = [];
+
 export interface UseBudsjettfamilieResult {
   grupper: Loadable<BudsjettGruppe[]>;
+  grunnlagKlart: boolean;
   month: number;
   setMonth: (month: number) => void;
   monthKey: string;
@@ -66,11 +69,14 @@ export function useBudsjettfamilie(
 ): UseBudsjettfamilieResult {
   const familyId = useFamilyId();
   const [grupper, setGrupper] = useState<Loadable<BudsjettGruppe[]>>(notLoaded);
-  const [hendelser, setHendelser] = useState<BankHendelse[]>([]);
-  const [transaksjoner, setTransaksjoner] = useState<BankTransaksjon[]>([]);
-  const [receipts, setReceipts] = useState<Kvittering[]>([]);
+  const [lesteHendelser, setHendelser] = useState<BankHendelse[] | null>(null);
+  const [lesteTransaksjoner, setTransaksjoner] = useState<BankTransaksjon[] | null>(null);
+  const [lesteReceipts, setReceipts] = useState<Kvittering[] | null>(null);
   const [egenMonth, setMonth] = useState(() => new Date().getMonth());
   const month = styrtMonth ?? egenMonth;
+  const hendelser = lesteHendelser ?? TOM;
+  const transaksjoner = lesteTransaksjoner ?? TOM;
+  const receipts = lesteReceipts ?? TOM;
 
   useEffect(() => {
     setGrupper(loading);
@@ -136,6 +142,7 @@ export function useBudsjettfamilie(
 
   return {
     grupper,
+    grunnlagKlart: lesteHendelser !== null && lesteTransaksjoner !== null && lesteReceipts !== null,
     month,
     setMonth,
     monthKey,

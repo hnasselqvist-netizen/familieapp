@@ -22,6 +22,9 @@ describe("HjemFamilieScreen (#20, #128 punkt 1)", () => {
     );
     expect(screen.queryByText(/ikke migrert/)).toBeNull();
     expect(screen.queryByRole("link", { name: /Åpne i dagens app/ })).toBeNull();
-    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: /Dagligvarer/ })).toHaveAttribute(
+      "href",
+      "/forvaltning/okonomi/dagligvarer",
+    );
   });
 });

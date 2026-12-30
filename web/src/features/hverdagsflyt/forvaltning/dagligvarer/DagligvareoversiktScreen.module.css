@@ -1,0 +1,173 @@
+.side {
+  display: grid;
+  gap: var(--g-space-md);
+  max-width: 740px;
+}
+
+.kort {
+  display: grid;
+  gap: var(--g-space-md);
+  color: var(--g-text);
+}
+
+.kontroller {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--g-space-sm);
+}
+
+.kontroller label {
+  display: grid;
+  gap: var(--g-space-xs);
+  font-size: 14px;
+}
+
+.kontroller select,
+.kontroller > button {
+  color: inherit;
+  font: inherit;
+  padding: 7px 10px;
+  border: 1px solid var(--g-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-linen);
+}
+
+.kontroller > button[aria-pressed="true"] {
+  background: var(--g-green);
+  color: white;
+}
+
+.total {
+  display: grid;
+  gap: var(--g-space-xs);
+}
+
+.total strong {
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fordeling {
+  border-block: 1px solid var(--g-line);
+  padding-block: var(--g-space-md);
+}
+
+.fordeling h2,
+.detalj h3 {
+  margin: 0 0 var(--g-space-sm);
+  font-weight: 600;
+}
+
+.fordeling h2 {
+  font-size: 20px;
+}
+
+.dempet {
+  color: var(--g-text-soft);
+  font-size: 14px;
+}
+
+.medDiagram {
+  display: grid;
+  grid-template-columns: minmax(124px, 1fr) minmax(220px, 1.65fr);
+  align-items: center;
+  gap: var(--g-space-md);
+}
+
+.diagram {
+  width: min(100%, 210px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  justify-self: center;
+}
+
+.liste {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.liste li + li {
+  border-top: 1px solid var(--g-line);
+}
+
+.rad {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--g-space-sm);
+  width: 100%;
+  padding: 8px 0;
+}
+
+button.rad {
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.rad[aria-expanded="true"] {
+  color: var(--g-green);
+  text-decoration: underline;
+}
+
+.rad i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: var(--g-space-xs);
+}
+
+.rad strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.rad small {
+  display: block;
+}
+
+.detalj {
+  padding: var(--g-space-sm);
+  margin-top: var(--g-space-sm);
+  background: var(--color-linen);
+  border-radius: var(--g-radius-md);
+}
+
+.detalj form {
+  padding-bottom: var(--g-space-sm);
+}
+
+.tilbakemelding:empty {
+  margin: 0;
+}
+
+.linjer {
+  padding-bottom: var(--g-space-xs);
+}
+
+.lenke {
+  color: var(--g-green);
+}
+
+@media (max-width: 520px) {
+  .medDiagram {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .diagram {
+    width: 144px;
+  }
+}
+
+.rad:focus-visible,
+.kontroller button:focus-visible,
+.kontroller select:focus-visible {
+  outline: 2px solid var(--g-green);
+  outline-offset: 2px;
+}

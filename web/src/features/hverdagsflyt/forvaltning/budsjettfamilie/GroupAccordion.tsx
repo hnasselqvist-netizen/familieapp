@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Card } from "@components/Card";
 import { Icon } from "@components/Icon";
 import { InlineNumber } from "@components/InlineNumber";
@@ -29,6 +29,7 @@ export interface GroupAccordionProps {
   onAddItem: (groupId: string, fields: { name: string; budget: number; spent: number }) => void;
   onOpenMeta: (groupId: string, item: BudsjettPost) => void;
   onOpenDrilldown: (item: BudsjettPost) => void;
+  postinnhold?: (item: BudsjettPost) => ReactNode;
 }
 
 /**
@@ -50,6 +51,7 @@ export function GroupAccordion({
   onAddItem,
   onOpenMeta,
   onOpenDrilldown,
+  postinnhold,
 }: GroupAccordionProps) {
   const [open, setOpen] = useState(false);
   const [nyttNavn, setNyttNavn] = useState("");
@@ -142,6 +144,7 @@ export function GroupAccordion({
                     <Icon name="x" size={14} />
                   </button>
                 </div>
+                {postinnhold?.(it)}
                 {faktisk !== undefined && (
                   <button
                     type="button"

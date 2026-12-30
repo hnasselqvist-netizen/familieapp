@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate, type RouteObject } from "react-router-dom";
 import { GangenScreen } from "@features/hverdagsflyt/gangen/GangenScreen";
+import { DagligvareoversiktScreen } from "@features/hverdagsflyt/forvaltning/dagligvarer/DagligvareoversiktScreen";
 import { GaverScreen } from "@features/hverdagsflyt/familie/gaver/GaverScreen";
 import { HjemFamilieScreen } from "@features/hverdagsflyt/familie/HjemFamilieScreen";
 import { MealLibraryScreen } from "@features/hverdagsflyt/mat/bibliotek/MealLibraryScreen";
@@ -72,6 +73,7 @@ export const routes: RouteObject[] = [
           // Inntekter, kostnader og sparing som én flate (#59). De tidligere
           // separate skjermene sender hit med riktig område valgt.
           { path: "okonomi", element: <OkonomiScreen /> },
+          { path: "okonomi/dagligvarer", element: <DagligvareoversiktScreen /> },
           { path: "budsjett", element: <Navigate to={okonomiLenke("kostnader")} replace /> },
           { path: "inntekter", element: <Navigate to={okonomiLenke("inntekter")} replace /> },
           { path: "sparing", element: <Navigate to={okonomiLenke("sparing")} replace /> },
@@ -97,8 +99,7 @@ export const routes: RouteObject[] = [
           { path: "mellomvaerende", element: <MellomvaerendeScreen /> },
         ],
       },
-      // Hjem & familie er parkert; bare gavedelen (S1 julegaver) er åpnet.
-      // Indeksen lenker dit og peker ellers til dagens app som før.
+      // Hjem & familie samler inngangene til gaver og dagligvareoversikten.
       {
         path: "hjem-familie",
         children: [
